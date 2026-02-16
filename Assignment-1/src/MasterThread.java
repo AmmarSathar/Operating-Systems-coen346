@@ -39,12 +39,80 @@ public class MasterThread extends Thread {
 
     @Override
     public void run() {
-        // Step 6 will implement:
-        // spawn workers, join them, compute averages, adjust worker_number.
+        if (logLines.length == 0) {
+            System.out.println("No log lines available. Master thread exiting.");
+            return;
+        }
+        
+        int nextLineIndex = 0; // to track where program continues across iterations
+        
+        for (int iteration = 1; iteration <= maxIterations; iteration++) {
+            System.out.println("\nIteration " + iteration + " starting with worker_number=" + worker_number);
+
+            WorkerThread[] workers = new WorkerThread[worker_number];
+            
+
+            // Create and start worker_number threads, one log line per worker.
+            for (int i = 0; i < worker_number; i++) {
+                String assignedLine = logLines[nextLineIndex];
+                workers[i] = new WorkerThread(
+                    new String[]{assignedLine}, // one element (one line) per worker
+                    vulnerabilityPattern,
+                    this
+                );
+
+                 workers[i].start();
+                 // Wrap around when reaching end of dataset.
+                nextLineIndex = (nextLineIndex + 1) % logLines.length;
+            }
+
+            // Barrier: master waits until all workers in this iteration finish.
+            for (WorkerThread w : workers) {
+                try {
+                    w.join();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    System.out.println("[Master] Interrupted while waiting for workers.");
+                    return;
+                }
+            }
+            
+            int currentCount = getCountSnapshot();
+            approximate_avg = (double) currentCount / logLines.length;
+            boolean shouldGrow =
+                    (Avg == 0.0 && approximate_avg > 0.0) ||
+                    (Avg > 0.0 && ((approximate_avg - Avg) / Avg) > 0.2);
+
+            System.out.println("[Master] Count=" + currentCount + " | Avg=" + Avg + " | approximate_avg=" + approximate_avg);
+            if (shouldGrow) {
+                System.out.println("Growth condition met. Sleeping 2000ms before increasing workers.");
+                try {
+                    Thread.sleep(2000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    System.out.println("Master interrupted during growth wait.");
+                    return;
+                }
+                Avg = approximate_avg;
+                worker_number += 2;
+                System.out.println("worker_number increased to " + worker_number);
+            } else {
+                System.out.println("worker_number unchanged: " + worker_number);
+            }
+        }
+
+        System.out.println("Master completed all iterations.");
     }
 
-    // Step 8: we will make this synchronized to protect shared Count.
-    public void incrementCount() {
+    // Critical section: many workers may call this concurrently.
+    // synchronized => mutual exclusion on the MasterThread object.
+    public synchronized void incrementCount() {
         Count++;
     }
+
+    // Optional safe read helper for consistency in Master prints/calculations.
+    public synchronized int getCountSnapshot() {
+        return Count;
+    }
+
 }

@@ -1,8 +1,7 @@
 public class Main {
     public static void main(String[] args) {
-        public static void main(String[] args) {
         // Input file path )
-        String datasetPath = "DataSet/vm_1.txt";
+        String datasetPath = "Assignment-1/DataSet/vm_1.txt";
 
         // Required vulnerability pattern 
         String vulnerabilityPattern = "V04K4B63CL5BK0B";

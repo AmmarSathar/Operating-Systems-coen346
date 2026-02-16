@@ -1,0 +1,64 @@
+{\rtf1\ansi\deff0
+{\fonttbl{\f0 Calibri;}}
+\fs24
+\b COEN 346 - Assignment 1 Report\b0\par
+\par
+\b Student Name:\b0 Ammar Sathar\par
+\b Student ID:\b0 40182146\par
+\b Assignment:\b0 Multithreaded Zero-Day Attack (Java Master/Worker Model)\par
+\par
+\b 1. High-Level Description\b0\par
+This program implements a multithreaded vulnerability detection system using a Master/Worker architecture in Java. The goal is to analyze a large log dataset and detect approximate matches to a known vulnerability signature (V04K4B63CL5BK0B). The design separates control logic and worker logic: the MasterThread coordinates execution, while WorkerThread instances perform log analysis concurrently. A Levenshtein-based similarity check is used to detect approximate pattern matches instead of exact string equality.\par
+\par
+\b 2. Classes, Methods, and Threads Used\b0\par
+\b Main.java\b0\par
+- Method: main(String[] args)\par
+- Responsibility: entry point of the program; creates the MasterThread, starts it, and waits for completion using join().\par
+\par
+\b MasterThread.java (extends Thread)\b0\par
+- Key attributes (as required): vulnerabilityPattern, worker_number (starts at 2), Count (starts at 2), Avg (starts at 0), approximate_avg.\par
+- Constructor: reads dataset file into a String[] array; handles I/O exceptions safely.\par
+- Method: run()\par
+  1) Iteratively launches worker_number worker threads.\par
+  2) Assigns one log line to each worker (wrap-around indexing when end of array is reached).\par
+  3) Waits for all workers using join().\par
+  4) Computes approximate_avg = Count / number_of_lines.\par
+  5) Applies growth rule: if average growth is significant (>20% relative change) or initial non-zero detection from zero baseline, sleep 2000 ms, then increase worker_number by 2 and update Avg.\par
+- Method: incrementCount() (synchronized) updates shared Count.\par
+- Method: getCountSnapshot() (synchronized) returns a consistent Count read.\par
+\par
+\b WorkerThread.java (extends Thread)\b0\par
+- Method: run()\par
+  1) Receives one assigned log line from master.\par
+  2) Extracts payload text after the marker \"Log:\".\par
+  3) Calls recursive sliding-window scanner.\par
+  4) If acceptable similarity is found, reports success by calling master.incrementCount().\par
+- Method: extractLogText(String line) isolates the actual log content.\par
+- Method: scanRecursively(String text, int startIndex) performs recursive window shifting over the log text.\par
+\par
+\b LevenshteinDistance.java (provided)\b0\par
+- Method: Calculate(String str1, String str2) computes edit distance and updates change ratio.\par
+- Method: isAcceptable_change() returns whether similarity satisfies assignment threshold.\par
+\par
+\b 3. Overall Program Flow\b0\par
+1) Program starts in Main.main().\par
+2) Main creates and starts MasterThread.\par
+3) MasterThread loads all dataset lines into memory.\par
+4) For each iteration, Master spawns worker threads and assigns one line per worker.\par
+5) Workers process assigned lines concurrently and check pattern similarity recursively.\par
+6) Master waits for all workers to finish (join barrier).\par
+7) Master computes updated average detection metric and decides whether to scale worker count.\par
+8) Process repeats for configured iterations, then program exits cleanly.\par
+\par
+\b 4. Synchronization Method and Rationale\b0\par
+The synchronization method used is Java's \b synchronized\b0  keyword on methods that access shared state (Count). Count is shared between all worker threads and the master thread, so it forms a critical section. Without synchronization, concurrent Count++ operations can interleave and produce lost updates (race condition), leading to incorrect totals and incorrect scaling behavior.\par
+\par
+Rationale for choosing synchronized:\par
+- Simple and native to Java language.\par
+- Directly expresses mutual exclusion on the MasterThread object monitor.\par
+- Prevents race conditions in both updates (incrementCount) and reads (getCountSnapshot).\par
+- Sufficient for this assignment's single shared counter design, without introducing extra complexity from explicit lock management.\par
+\par
+\b 5. Conclusion\b0\par
+This implementation satisfies the assignment goals by combining recursive approximate pattern matching with multithreaded processing and adaptive worker scaling. The Master/Worker model demonstrates core operating system concepts including thread creation, coordination via join, shared-memory concurrency, critical section protection, and mutual exclusion through synchronized methods. The result is a clear and scalable structure for concurrent log analysis in Java.\par
+}
